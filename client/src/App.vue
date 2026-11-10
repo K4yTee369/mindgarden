@@ -208,10 +208,61 @@ async function handleChangePassword() {
   }
 }
 
+// --- TRÌNH XEM ẢNH PHÓNG TO TOÀN CỤC (CHỐNG LỖI MÀN HÌNH ĐEN BASE64) ---
+const previewImageUrl = ref("");
+
+// Chuyển chuỗi Base64 (data:image/...) thành Blob URL để mở tab mới không bị Chrome chặn
+const openImageInNewTab = async (url) => {
+  if (!url) return;
+  if (url.startsWith("data:")) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      console.error("Lỗi tạo Blob URL:", err);
+    }
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+};
+
+// Tự động chặn mọi thẻ <a href="data:image/..."> bị lỗi màn hình đen và mở Lightbox
+const handleGlobalImageClick = (e) => {
+  const anchor = e.target.closest("a");
+  if (anchor) {
+    const href = anchor.getAttribute("href") || "";
+    const hasImgChild = anchor.querySelector("img");
+    if (href.startsWith("data:image/") || (hasImgChild && anchor.target === "_blank")) {
+      e.preventDefault();
+      e.stopPropagation();
+      previewImageUrl.value = href || hasImgChild.src;
+      return;
+    }
+  }
+
+  // Hỗ trợ khi người dùng click trực tiếp vào ảnh bài đăng trong The Void hoặc Admin
+  if (
+    e.target.tagName === "IMG" &&
+    (e.target.classList.contains("admin-thumb") ||
+      e.target.classList.contains("post-image") ||
+      e.target.classList.contains("void-img") ||
+      e.target.closest(".post-images"))
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+    previewImageUrl.value = e.target.src;
+  }
+};
+
 onMounted(() => {
   hasToken.value = !!localStorage.getItem("token");
   const savedMood = localStorage.getItem("mindgarden_mood") || "calm";
   applyMood(savedMood);
+
+  // Bắt sự kiện click vào ảnh trên toàn hệ thống (The Void & Admin Panel)
+  window.addEventListener("click", handleGlobalImageClick, true);
 });
 
 async function handleLogout() {
@@ -386,6 +437,35 @@ async function handleLogout() {
       </div>
     </div>
   </div>
+  <!-- 4. LIGHTBOX XEM ẢNH PHÓNG TO (DÙNG CHUNG CHO THE VOID & ADMIN PANEL) -->
+    <div
+      v-if="previewImageUrl"
+      class="image-lightbox-overlay"
+      @click.self="previewImageUrl = ''"
+    >
+      <div class="lightbox-toolbar">
+        <button
+          type="button"
+          class="lightbox-btn"
+          @click="openImageInNewTab(previewImageUrl)"
+        >
+          Mở trong tab mới ↗
+        </button>
+        <button
+          type="button"
+          class="lightbox-btn close"
+          @click="previewImageUrl = ''"
+        >
+          Đóng ✕
+        </button>
+      </div>
+
+      <img
+        :src="previewImageUrl"
+        alt="Xem ảnh chi tiết"
+        class="lightbox-full-img"
+      />
+    </div>
 </template>
 
 <style>
@@ -1550,5 +1630,56 @@ header.navbar {
   border-color: var(--accent) !important;
   color: var(--text-primary) !important;
 }
+/* Khung phóng to ảnh (Lightbox) toàn màn hình */
+.image-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 20, 0.88);
+  backdrop-filter: blur(6px);
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
 
+.lightbox-toolbar {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  gap: 10px;
+}
+
+.lightbox-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lightbox-btn:hover {
+  background: #334155;
+}
+
+.lightbox-btn.close {
+  background: #dc2626;
+  border-color: #ef4444;
+}
+
+.lightbox-full-img {
+  max-width: 92vw;
+  max-height: 85vh;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
 </style>
