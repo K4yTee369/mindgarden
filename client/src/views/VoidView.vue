@@ -12,6 +12,7 @@ const isAnonymous = ref(false);
 const selectedFiles = ref([]);
 const previewUrls = ref([]);
 const isSubmitting = ref(false);
+const isCommentAnonymous = ref(false);
 
 // Bộ lọc và tìm kiếm Hashtag
 const QUICK_SUGGESTED_TAGS = ['Academic', 'Relationships', 'Burnout', 'Anxiety', 'Family', 'General'];
@@ -110,14 +111,19 @@ const submitPost = async () => {
   isSubmitting.value = true;
 
   try {
-    const savedUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const savedUser = authState?.user || JSON.parse(localStorage.getItem('user') || localStorage.getItem('mindgarden_user') || '{}');
     const token = localStorage.getItem('token');
-    const formData = new FormData();
+    const realName = savedUser.fullName || savedUser.name || savedUser.username || 'Người dùng';
+    
+    // Quyết định tên tác giả dựa trên checkbox isAnonymous
+    const finalAuthor = isAnonymous.value ? 'Anonymous' : realName;
 
+    const formData = new FormData();
     formData.append('content', newPostContent.value);
     formData.append('tag', cleanTagString(customTagInput.value));
     formData.append('isAnonymous', String(isAnonymous.value));
-    if (savedUser.fullName) formData.append('authorName', savedUser.fullName);
+    formData.append('author', finalAuthor);       // Khớp với VoidPost.js
+    formData.append('authorName', finalAuthor);   // Dự phòng nếu backend đọc authorName
     if (savedUser._id || savedUser.id) formData.append('userId', savedUser._id || savedUser.id);
 
     selectedFiles.value.forEach((file) => {
@@ -125,7 +131,7 @@ const submitPost = async () => {
     });
 
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const { data } = await axios.post('http://localhost:5000/api/void', formData, { headers });
+    const { data } = await axios.post(`${API_BASE_URL}/api/void`, formData, { headers });
 
     if (data.status === 'pending') {
       alert(data.message || 'Bài viết của bạn đang chờ quản trị viên phê duyệt.');
@@ -158,18 +164,23 @@ const submitComment = async () => {
   isSendingComment.value = true;
 
   try {
-    const savedUser = JSON.parse(localStorage.getItem('user') || '{}');
+    const savedUser = authState?.user || JSON.parse(localStorage.getItem('user') || localStorage.getItem('mindgarden_user') || '{}');
     const token = localStorage.getItem('token');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    const realName = savedUser.fullName || savedUser.name || savedUser.username || 'Người dùng';
+    const finalAuthor = isCommentAnonymous.value ? 'Anonymous' : realName;
 
     const payload = {
       text: newCommentText.value,
       content: newCommentText.value,
-      authorName: savedUser.fullName || 'Người dùng'
+      author: finalAuthor,       // Khớp với req.body.author ở server/index.js
+      authorName: finalAuthor,
+      isAnonymous: isCommentAnonymous.value
     };
 
     const { data } = await axios.post(
-      `http://localhost:5000/api/void/${selectedPost.value._id}/comment`,
+      `${API_BASE_URL}/api/void/${selectedPost.value._id}/comment`,
       payload,
       { headers }
     );
@@ -213,20 +224,17 @@ const getPostBadgeNumber = (post) => {
 // Lấy đúng tên người đăng từ Database
 const getPostAuthorName = (post) => {
   if (!post || post.isAnonymous) return 'Ẩn danh';
-  if (typeof post.author === 'string' && post.author.trim()) return post.author;
-  if (post.author?.fullName) return post.author.fullName;
-  if (post.authorName) return post.authorName;
-  if (post.user?.fullName) return post.user.fullName;
-  return 'Ẩn danh';
+  const name = typeof post.author === 'string' ? post.author : (post.author?.fullName || post.authorName || post.user?.fullName);
+  if (!name || name === 'Anonymous') return 'Ẩn danh';
+  return name;
 };
 
 // Lấy đúng tên người bình luận
 const getCommentAuthorName = (cmt) => {
-  if (!cmt) return 'Ẩn danh';
-  if (typeof cmt.author === 'string' && cmt.author.trim()) return cmt.author;
-  if (cmt.author?.fullName) return cmt.author.fullName;
-  if (cmt.authorName) return cmt.authorName;
-  return 'Ẩn danh';
+  if (!cmt || cmt.isAnonymous) return 'Ẩn danh';
+  const name = typeof cmt.author === 'string' ? cmt.author : (cmt.author?.fullName || cmt.authorName);
+  if (!name || name === 'Anonymous') return 'Ẩn danh';
+  return name;
 };
 
 const activeMood = ref(localStorage.getItem('mindgarden_mood') || 'calm');
@@ -484,6 +492,13 @@ onMounted(() => {
             placeholder="Viết bình luận chia sẻ..."
             @keydown.enter.prevent="submitComment"
           />
+          
+          <!-- Nút chọn Ẩn danh hoặc Hiện tên -->
+          <label class="comment-anon-toggle" title="Bật/tắt chế độ ẩn danh khi bình luận">
+            <input type="checkbox" v-model="isCommentAnonymous" />
+            <span>Ẩn danh</span>
+          </label>
+
           <button
             class="send-comment-btn"
             :disabled="!newCommentText.trim() || isSendingComment"

@@ -155,8 +155,6 @@ app.post('/api/void', upload.array('images', 4), async (req, res) => {
           4. Ngôn từ: Chửi thề, lăng mạ, xúc phạm, phân biệt chủng tộc/giới tính.
           5. Chính trị: Nội dung cực đoan, tuyên truyền chính trị, tôn giáo cực đoan.
 
-          Ngoài ra sẽ có những trường hợp vô tình vi phạm (ví dụ: ảnh đời thường nhưng có logo nhạy cảm, chữ bình thường nhưng có từ khóa nhạy cảm...).
-          Thì hãy đánh dấu "flagged" ngay để Admin kiểm duyệt thủ công.
 
           NẾU AN TOÀN (chỉ là than vãn, áp lực học tập, ảnh đời thường, phong cảnh, bài tập, anime thông thường...): Trả về duy nhất chữ "clean".
           
@@ -242,18 +240,36 @@ app.post('/api/void', upload.array('images', 4), async (req, res) => {
 });
 
 // API MỚI: Thêm bình luận vào bài viết
-app.post('/api/void/:id/comments', async (req, res) => {
+// Hỗ trợ cả /comment (số ít) và /comments (số nhiều) để không bao giờ bị 404 URL
+app.post(['/api/void/:id/comment', '/api/void/:id/comments'], async (req, res) => {
   try {
-    const { author, text } = req.body;
-    const post = await VoidPost.findOne({ id: req.params.id });
-    
-    if (!post) return res.status(404).json({ message: "Không tìm thấy bài viết" });
+    const { author, text, content } = req.body;
+    const commentText = text || content; // Đề phòng frontend gửi key là 'content' hoặc 'text'
+    const paramId = req.params.id;
 
-    const newComment = { author, text, createdAt: new Date() };
+    // Tìm theo _id của MongoDB nếu là ObjectId hợp lệ, ngược lại tìm theo id dạng Number
+    let post = null;
+    if (mongoose.Types.ObjectId.isValid(paramId)) {
+      post = await VoidPost.findById(paramId);
+    }
+    if (!post && !isNaN(paramId)) {
+      post = await VoidPost.findOne({ id: Number(paramId) });
+    }
+
+    if (!post) {
+      return res.status(404).json({ message: "Không tìm thấy bài viết" });
+    }
+
+    const newComment = {
+      author: author || "Anonymous",
+      text: commentText,
+      createdAt: new Date()
+    };
+
     post.comments.push(newComment);
     await post.save();
 
-    res.json({ message: "Bình luận thành công", comment: newComment });
+    res.json({ message: "Bình luận thành công", comment: newComment, post });
   } catch (err) {
     res.status(500).json({ message: "Server Error: " + err.message });
   }
