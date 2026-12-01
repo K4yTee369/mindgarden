@@ -241,9 +241,16 @@ onMounted(() => {
             <!-- Hiển thị Trạng thái -->
             <td>
               <span class="status-badge" :class="post.status">
-                {{ 
-                  post.status === 'ai_approved' || post.status === 'approved' ? 'AI Duyệt' : 
-                  post.status === 'admin_approved' ? 'Admin Duyệt' : 'Bị từ chối' 
+                {{
+                  post.status === 'ai_approved' || post.status === 'approved'
+                    ? 'AI Duyệt'
+                    : post.status === 'admin_approved'
+                      ? 'Admin Duyệt'
+                      : post.status === 'pending'
+                        ? 'Chờ duyệt'
+                        : post.status === 'rejected'
+                          ? 'Bị từ chối'
+                          : 'Không xác định'
                 }}
               </span>
             </td>

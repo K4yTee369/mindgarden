@@ -171,9 +171,6 @@ const submitComment = async () => {
 
     const payload = {
       text: newCommentText.value,
-      content: newCommentText.value,
-      author: finalAuthor,       // Khớp với req.body.author ở server/index.js
-      authorName: finalAuthor,
       isAnonymous: isCommentAnonymous.value
     };
 
@@ -216,7 +213,11 @@ const formatDate = (dateStr) => {
 
 // Lấy đúng số thứ tự bài đăng (#45, #46...)
 const getPostBadgeNumber = (post) => {
-  return post?.postId ?? post?.postNumber ?? post?.number ?? null;
+  return post?.id ??
+    post?.postId ??
+    post?.postNumber ??
+    post?.number ??
+    null;
 };
 
 // Lấy đúng tên người đăng từ Database

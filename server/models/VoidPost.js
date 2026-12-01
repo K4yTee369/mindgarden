@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 
 // Embedded Comment Schema
