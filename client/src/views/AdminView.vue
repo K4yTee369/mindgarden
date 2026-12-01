@@ -40,8 +40,7 @@ const fetchAdminData = async () => {
       voidPosts.value = postsRes.posts;
       
       // Tính số bài pending
-      stats.value.posts = postsRes.posts.filter(p => p.status === 'pending').length; 
-      // Tính tổng số bình luận
+      stats.value.posts = postsRes.posts.length;
       stats.value.comments = postsRes.posts.reduce((acc, post) => acc + (post.comments?.length || 0), 0);
     }
 

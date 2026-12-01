@@ -122,9 +122,7 @@ const submitPost = async () => {
     formData.append('content', newPostContent.value);
     formData.append('tag', cleanTagString(customTagInput.value));
     formData.append('isAnonymous', String(isAnonymous.value));
-    formData.append('author', finalAuthor);       // Khớp với VoidPost.js
-    formData.append('authorName', finalAuthor);   // Dự phòng nếu backend đọc authorName
-    if (savedUser._id || savedUser.id) formData.append('userId', savedUser._id || savedUser.id);
+
 
     selectedFiles.value.forEach((file) => {
       formData.append('images', file);
