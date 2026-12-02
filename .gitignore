@@ -14,3 +14,9 @@ client/.env
 
 # Ẩn các ảnh test tải lên từ máy cá nhân
 server/uploads/*
+
+# Gemini testing files
+/server/test-gemini-lite.js
+/server/diagram1.png
+/server/diagram2.png
+/server/diagram3.png
